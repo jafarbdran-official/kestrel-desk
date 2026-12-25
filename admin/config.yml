@@ -1,0 +1,54 @@
+backend:
+  name: github
+  repo: REPO_PLACEHOLDER
+  branch: main
+  auth_type: pkce
+  app_id: OAUTH_CLIENT_ID_PLACEHOLDER
+
+locale: ar
+publish_mode: simple
+media_folder: "assets/covers"
+public_folder: "/assets/covers"
+
+site_url: https://jafarbdran-official.github.io/kestrel-desk/
+display_url: https://jafarbdran-official.github.io/kestrel-desk/
+
+collections:
+  - name: articles
+    label: المقالات والأخبار
+    label_singular: مادة
+    folder: content/articles
+    create: true
+    slug: "{{fields.slug}}"
+    extension: md
+    format: frontmatter
+    summary: "{{title}} — {{date}}"
+    sortable_fields: [date, title]
+    fields:
+      - { name: title, label: العنوان, widget: string }
+      - { name: date, label: التاريخ, widget: date, format: YYYY-MM-DD, picker_utc: true }
+      - name: category
+        label: القسم
+        widget: select
+        options: [أخبار تقنية, تسريبات البيانات, هجمات الفدية, أمن الشركات, الخصوصية, ثغرات وبرمجيات, الأجهزة, مقالات, أبحاث]
+      - { name: slug, label: الرابط (بالإنجليزية، بدون مسافات), widget: string, hint: "مثال: kfc-japan-breach-prepaid-card-pins" }
+      - { name: summary, label: الملخّص, widget: text }
+      - { name: cover, label: صورة الغلاف, widget: image }
+      - { name: tags, label: الكلمات المفتاحية, widget: list, required: false }
+      - { name: title_en, label: العنوان بالإنجليزية, widget: string, required: false }
+      - { name: summary_en, label: الملخّص بالإنجليزية, widget: text, required: false }
+      - { name: source_url, label: رابط المصدر الأصلي, widget: string, required: false }
+      - { name: featured, label: مادة رئيسية, widget: boolean, default: false, required: false }
+      - { name: body, label: النص, widget: markdown }
+  - name: pages
+    label: الصفحات الثابتة
+    folder: content/pages
+    create: true
+    slug: "{{fields.slug}}"
+    extension: md
+    format: frontmatter
+    fields:
+      - { name: title, label: العنوان, widget: string }
+      - { name: slug, label: الرابط, widget: string }
+      - { name: summary, label: وصف مختصر, widget: text, required: false }
+      - { name: body, label: النص, widget: markdown }

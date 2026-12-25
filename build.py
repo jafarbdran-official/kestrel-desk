@@ -1,0 +1,493 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""Static builder for the Jafar Bdran news site (test build).
+
+Reads Markdown + front matter from content/ and writes a static site to _site/.
+Standard library only, so it runs unchanged in GitHub Actions.
+"""
+import os, re, json, html, shutil, datetime
+from urllib.parse import quote
+
+ROOT = os.path.dirname(os.path.abspath(__file__))
+CONTENT = os.path.join(ROOT, "content")
+OUT = os.path.join(ROOT, "_site")
+
+SITE = {
+    "name": "جعفر بدران",
+    "tagline": "أخبار التقنية والأمن السيبراني",
+    "base": "",                      # relative build; canonical domain below
+    "origin": "https://news.jafarbdran.com",
+    "lang": "ar",
+    "author": "جعفر بدران",
+    "desc": "أخبار الأمن السيبراني والتقنية: اختراقات وثغرات وتسريبات وحماية البيانات، بقلم الصحفي جعفر بدران",
+    "logo": "/assets/logo.png",
+}
+
+LANGS = [
+    ("ar", "AR", "https://news.jafarbdran.com"),
+    ("en", "EN", "https://en-news.jafarbdran.com"),
+    ("es", "ES", "https://es-news.jafarbdran.com"),
+    ("de", "DE", "https://de-news.jafarbdran.com"),
+    ("fr", "FR", "https://fr-news.jafarbdran.com"),
+    ("ru", "RU", "https://ru-news.jafarbdran.com"),
+    ("pt", "PT", "https://pt-news.jafarbdran.com"),
+]
+
+# category -> (slug, description)
+SECTIONS = {
+    "أخبار تقنية": ("tech-news", "أحدث ما يجري في عالم التقنية: منصات، شركات، خدمات، وقرارات تمسّ المستخدم."),
+    "تسريبات البيانات": ("data-leaks", "اختراقات وتسريبات طالت بيانات الناس: ما خرج، ومن أعلن، وما لم يُعلن بعد."),
+    "هجمات الفدية": ("ransomware", "مجموعات الفدية وضحاياها: من دفع، ومن رفض، وما يعنيه الإعلان الرسمي."),
+    "أمن الشركات": ("corporate-security", "الحوادث التي تبدأ عند مورّد واحد وتصل إلى آلاف المؤسسات."),
+    "الخصوصية": ("privacy", "ما يُجمع عنك، ومن يحق له الاحتفاظ به، وكيف تُقلّل ما يخرج منك."),
+    "ثغرات وبرمجيات": ("vulnerabilities", "ثغرات وأخطاء برمجية: تقييمها، من تأثّر بها، وهل الإصلاح وصل فعلاً."),
+    "الأجهزة": ("devices", "هواتف وحواسيب وملحقات: إعلانات، تحديثات، وتجارب."),
+    "مقالات": ("articles", "تحليلات ومقالات أطول: ما وراء الخبر."),
+    "أبحاث": ("research", "أبحاث وتقارير مطوّلة في الأمن السيبراني والمعلومات."),
+}
+
+NAV = ["أخبار تقنية", "تسريبات البيانات", "هجمات الفدية", "أمن الشركات", "الخصوصية", "ثغرات وبرمجيات", "الأجهزة"]
+
+
+def section_url(cat):
+    s = SECTIONS.get(cat)
+    return "/sections/%s.html" % (s[0] if s else "misc")
+
+
+def esc(t):
+    return html.escape(t or "", quote=True)
+
+
+def strip_md(t):
+    return re.sub(r"<[^>]+>", "", t or "")
+
+
+def parse_front_matter(text):
+    if not text.startswith("---"):
+        return {}, text
+    end = text.find("\n---", 3)
+    raw, body = text[3:end], text[end + 4:]
+    data = {}
+    for line in raw.splitlines():
+        if not line.strip() or line.startswith(" ") or ":" not in line:
+            continue
+        k, v = line.split(":", 1)
+        v = v.strip()
+        try:
+            data[k.strip()] = json.loads(v)
+        except Exception:
+            data[k.strip()] = v.strip('"')
+    return data, body.lstrip("\n")
+
+
+def md_body(text):
+    """Paragraph-level rendering: blank-line separated blocks."""
+    out = []
+    for block in re.split(r"\n\s*\n", text):
+        b = block.strip()
+        if not b:
+            continue
+        if b.startswith("<"):
+            out.append(b)
+        elif b.startswith("### "):
+            out.append("<h3>%s</h3>" % esc(b[4:]))
+        elif b.startswith("## "):
+            out.append("<h2>%s</h2>" % esc(b[3:]))
+        elif b.startswith("- "):
+            items = "".join("<li>%s</li>" % esc(l[2:].strip()) for l in b.splitlines() if l.strip().startswith("-"))
+            out.append("<ul>%s</ul>" % items)
+        else:
+            out.append("<p>%s</p>" % esc(re.sub(r"\s*\n\s*", " ", b)))
+    return "\n".join(out)
+
+
+def load(kind):
+    d = os.path.join(CONTENT, kind)
+    items = []
+    if not os.path.isdir(d):
+        return items
+    for fn in sorted(os.listdir(d)):
+        if not fn.endswith(".md"):
+            continue
+        fm, body = parse_front_matter(open(os.path.join(d, fn), encoding="utf-8").read())
+        fm["_file"] = fn
+        fm["body"] = body
+        items.append(fm)
+    return items
+
+
+def article_path(a):
+    y, m, _ = (a["date"] + "-01-01").split("-")[:3]
+    return "/%s/%s/%s.html" % (y, m, a["slug"])
+
+
+def fmt_date(iso):
+    try:
+        d = datetime.date.fromisoformat(iso[:10])
+    except Exception:
+        return iso
+    months = ["كانون الثاني", "شباط", "آذار", "نيسان", "أيار", "حزيران",
+              "تموز", "آب", "أيلول", "تشرين الأول", "تشرين الثاني", "كانون الأول"]
+    return "%d %s %d" % (d.day, months[d.month - 1], d.year)
+
+
+def read_time(body):
+    words = len(strip_md(body).split())
+    return max(1, round(words / 180))
+
+
+def head(title, desc, path, canonical=None, extra=""):
+    canon = canonical if canonical is not None else SITE["origin"] + path
+    alt = "\n".join(
+        '  <link rel="alternate" hreflang="%s" href="%s%s">' % (code, base, path)
+        for code, _label, base in LANGS if code != "ar"
+    )
+    return """<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>%s</title>
+<meta name="description" content="%s">
+<meta name="author" content="%s">
+<link rel="canonical" href="%s">
+%s
+  <link rel="alternate" hreflang="ar" href="%s%s">
+<link rel="icon" href="/assets/logo.png" type="image/png">
+<link rel="apple-touch-icon" href="/assets/logo.png">
+<link rel="alternate" type="application/rss+xml" title="%s" href="/feed.xml">
+<meta property="og:site_name" content="%s">
+<meta property="og:type" content="website">
+<meta property="og:title" content="%s">
+<meta property="og:description" content="%s">
+<meta property="og:url" content="%s">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Tajawal:wght@400;500;700;800&family=Amiri:wght@700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/style.css">
+%s
+</head>
+<body>
+<script>try{if(localStorage.getItem('jb-mode')==='day')document.body.classList.add('day');}catch(e){}</script>
+<div class="testbar">نسخة تجريبية على GitHub Pages — الموقع الرسمي: <a href="https://news.jafarbdran.com/">news.jafarbdran.com</a></div>
+""" % (esc(title), esc(desc), esc(SITE["author"]), esc(canon), alt, SITE["origin"], path,
+       esc(SITE["name"]), esc(SITE["name"]), esc(title), esc(desc), esc(canon), extra)
+
+
+def header(active=""):
+    langs = "".join(
+        '<a class="lang%s" href="%s/" hreflang="%s">%s</a>' % (" on" if code == "ar" else "", base, code, label)
+        for code, label, base in LANGS
+    )
+    nav = "".join(
+        '<a class="pill%s" href="%s">%s</a>' % (" on" if active == c else "", section_url(c), esc(c))
+        for c in NAV
+    )
+    return """<header class="topbar">
+  <div class="wrap bar">
+    <button class="icon-btn menu-btn" id="menuBtn" aria-label="القائمة" aria-expanded="false"><span></span><span></span><span></span></button>
+    <div class="langs">%s</div>
+    <a class="brand" href="/">
+      <img class="brand-logo logo-night" src="/assets/logo-dark.svg" alt="شعار جعفر بدران" height="42">
+      <img class="brand-logo logo-day" src="/assets/logo-light.svg" alt="شعار جعفر بدران" height="42">
+      <span class="brand-text"><strong>%s</strong><small>%s</small></span>
+    </a>
+    <div class="tools">
+      <button class="icon-btn" id="modeBtn" aria-label="التبديل بين الليل والنهار"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9 7 7 0 0 1-9-9z" fill="currentColor"/></svg></button>
+      <button class="icon-btn" id="searchBtn" aria-label="بحث"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M10 4a6 6 0 1 1 0 12 6 6 0 0 1 0-12zm0-2a8 8 0 1 0 5.3 14l4.4 4.4 1.4-1.4-4.4-4.4A8 8 0 0 0 10 2z" fill="currentColor"/></svg></button>
+    </div>
+  </div>
+  <div class="searchbar" id="searchBar" hidden>
+    <div class="wrap"><input id="q" type="search" placeholder="ابحث في الموقع…" autocomplete="off"><div id="results" class="results"></div></div>
+  </div>
+  <nav class="sections" aria-label="الأقسام"><div class="wrap scrollx">%s</div></nav>
+</header>
+""" % (langs, esc(SITE["name"]), esc(SITE["tagline"]), nav)
+
+
+def footer():
+    return """<footer class="site-foot">
+  <div class="wrap foot-grid">
+    <div class="foot-brand">
+      <img class="logo-night" src="/assets/logo-dark.svg" alt="" height="38">
+      <img class="logo-day" src="/assets/logo-light.svg" alt="" height="38">
+      <div><strong>%s</strong><small>%s</small></div>
+    </div>
+    <div class="foot-links">
+      <a href="/p/about.html">من نحن</a>
+      <a href="/p/editorial-policy.html">السياسة التحريرية والتصحيحات</a>
+      <a href="/p/contact.html">اتصل بنا</a>
+      <a href="/feed.xml">RSS</a>
+    </div>
+    <div class="foot-ifj">
+      <span class="ifj-badge">IFJ</span>
+      <a href="https://www.ifj.org/" rel="noopener">عضو في الاتحاد الدولي للصحفيين (IFJ)</a>
+    </div>
+  </div>
+  <div class="wrap foot-bottom">
+    <span>© %d جعفر بدران — جميع الحقوق محفوظة</span>
+    <span class="foot-note">شروط الاستخدام وسياسة الخصوصية على <a href="https://www.jafarbdran.com/" rel="noopener">الموقع الرئيسي</a></span>
+  </div>
+</footer>
+<script src="/assets/app.js" defer></script>
+</body>
+</html>
+""" % (esc(SITE["name"]), esc(SITE["tagline"]), datetime.date.today().year)
+
+
+def card(a, big=False):
+    href = article_path(a)
+    return """<article class="card%s">
+  <a class="card-link" href="%s">
+    <div class="thumb"><img src="%s" alt="" loading="lazy" width="640" height="360"></div>
+    <div class="card-body">
+      <span class="chip">%s</span>
+      <h3>%s</h3>
+      <p>%s</p>
+      <div class="meta"><span class="by">%s</span><span class="dot"></span><time datetime="%s">%s</time></div>
+    </div>
+  </a>
+</article>
+""" % (" card-lg" if big else "", href, esc(a.get("cover", "")), esc(a.get("category", "")),
+       esc(a.get("title", "")), esc(a.get("summary", "")), esc(SITE["author"]),
+       esc(a["date"]), esc(fmt_date(a["date"])))
+
+
+def write(path, content):
+    full = os.path.join(OUT, path.lstrip("/"))
+    os.makedirs(os.path.dirname(full), exist_ok=True)
+    with open(full, "w", encoding="utf-8") as f:
+        f.write(content)
+
+
+def homepage(arts):
+    lead = arts[0]
+    top = arts[1:4]
+    latest = arts[4:8]
+    by_sec = {}
+    for a in arts:
+        by_sec.setdefault(a["category"], []).append(a)
+
+    top_html = "".join(card(a) for a in top)
+    latest_html = "".join(
+        """<li class="row">
+  <a href="%s"><div class="row-thumb"><img src="%s" alt="" loading="lazy" width="220" height="140"></div>
+  <div><span class="chip">%s</span><h4>%s</h4><div class="meta"><time datetime="%s">%s</time></div></div></a>
+</li>""" % (article_path(a), esc(a.get("cover", "")), esc(a["category"]), esc(a["title"]), a["date"], esc(fmt_date(a["date"])))
+        for a in latest)
+
+    blocks = []
+    for cat in NAV:
+        items = by_sec.get(cat, [])
+        if not items:
+            continue
+        blocks.append("""<section class="sec-block">
+  <div class="sec-head"><h2>%s</h2><a class="more" href="%s">كل %s</a></div>
+  <div class="grid-3">%s</div>
+</section>""" % (esc(cat), section_url(cat), esc(cat), "".join(card(a) for a in items[:3])))
+
+    body = """<main class="wrap">
+  <section class="lead-wrap">%s</section>
+  <section class="sec-block"><div class="sec-head"><h2>أهم الأخبار</h2></div><div class="grid-3">%s</div></section>
+  <section class="sec-block"><div class="sec-head"><h2>آخر ما نُشر</h2><a class="more" href="/feed.xml">RSS</a></div><ul class="rows">%s</ul></section>
+  %s
+</main>""" % (card(lead, big=True), top_html, latest_html, "\n".join(blocks))
+    return head(SITE["name"] + " | " + SITE["tagline"], SITE["desc"], "/") + header() + body + footer()
+
+
+def article_page(a, arts):
+    href = article_path(a)
+    schema = {
+        "@context": "https://schema.org",
+        "@type": "NewsArticle",
+        "headline": a["title"],
+        "description": a.get("summary", ""),
+        "datePublished": a["date"] + "T00:00:00+03:00",
+        "dateModified": a["date"] + "T00:00:00+03:00",
+        "inLanguage": "ar",
+        "mainEntityOfPage": SITE["origin"] + href,
+        "image": [SITE["origin"] + a.get("cover", "")],
+        "author": {"@type": "Person", "name": SITE["author"], "url": "https://www.jafarbdran.com/"},
+        "publisher": {
+            "@type": "NewsMediaOrganization",
+            "name": "الأخبار التقنية | جعفر بدران",
+            "logo": {"@type": "ImageObject", "url": SITE["origin"] + SITE["logo"], "width": 512, "height": 512},
+        },
+        "articleSection": a.get("category", ""),
+        "keywords": ", ".join(a.get("tags", [])),
+    }
+    crumb = {
+        "@context": "https://schema.org", "@type": "BreadcrumbList",
+        "itemListElement": [
+            {"@type": "ListItem", "position": 1, "name": "الرئيسية", "item": SITE["origin"] + "/"},
+            {"@type": "ListItem", "position": 2, "name": a.get("category", ""), "item": SITE["origin"] + section_url(a.get("category", ""))},
+            {"@type": "ListItem", "position": 3, "name": a["title"], "item": SITE["origin"] + href},
+        ],
+    }
+    extra = '<script type="application/ld+json">%s</script>\n<script type="application/ld+json">%s</script>' % (
+        json.dumps(schema, ensure_ascii=False), json.dumps(crumb, ensure_ascii=False))
+    tags = "".join('<a class="tag" href="/sections/%s.html">%s</a>' % (section_url(a["category"]).split("/")[-1][:-5], esc(t)) for t in a.get("tags", [])[:6])
+    related = [x for x in arts if x["category"] == a["category"] and x["slug"] != a["slug"]][:3]
+    if len(related) < 3:
+        related += [x for x in arts if x["slug"] != a["slug"] and x not in related][:3 - len(related)]
+    rel_html = "".join(
+        '<li><a href="%s"><span class="chip">%s</span><h4>%s</h4></a></li>' % (article_path(x), esc(x["category"]), esc(x["title"]))
+        for x in related)
+    body = """<main class="wrap article">
+  <nav class="crumbs"><a href="/">الرئيسية</a> <span>/</span> <a href="%s">%s</a></nav>
+  <article>
+    <div class="art-head">
+      <span class="chip chip-lg">%s</span>
+      <h1>%s</h1>
+      <p class="dek">%s</p>
+      <div class="byline"><span class="by">%s</span><span class="dot"></span><time datetime="%s">%s</time><span class="dot"></span><span class="rt">قراءة %d دقائق</span></div>
+    </div>
+    <figure class="art-cover"><img src="%s" alt="" width="1200" height="675"></figure>
+    <div class="art-body">%s</div>
+    <div class="art-tags">%s</div>
+    <div class="share">
+      <span>شارك:</span>
+      <button class="share-btn" data-share="copy">نسخ الرابط</button>
+      <a class="share-btn" href="https://twitter.com/intent/tweet?url=%s" target="_blank" rel="noopener">X</a>
+      <a class="share-btn" href="https://api.whatsapp.com/send?text=%s" target="_blank" rel="noopener">واتساب</a>
+    </div>
+  </article>
+  <section class="sec-block"><div class="sec-head"><h2>مقالات ذات صلة</h2></div><ul class="rel">%s</ul></section>
+</main>""" % (section_url(a["category"]), esc(a["category"]), esc(a["category"]), esc(a["title"]),
+              esc(a.get("summary", "")), esc(SITE["author"]), a["date"], esc(fmt_date(a["date"])),
+              read_time(a["body"]), esc(a.get("cover", "")), md_body(a["body"]), tags,
+              quote(SITE["origin"] + href, safe=""), quote(SITE["origin"] + href + " " + a["title"], safe=""), rel_html)
+    return head(a["title"] + " | " + SITE["name"], a.get("summary", ""), href, extra=extra) + header(a["category"]) + body + footer()
+
+
+def section_page(cat, items, arts):
+    slug, desc = SECTIONS[cat]
+    path = "/sections/%s.html" % slug
+    canon = SITE["origin"] + "/search/label/" + quote(cat, safe="")
+    grid = "".join(card(a) for a in items) or '<p class="empty">لا مواد في هذا القسم بعد — سيُبنى القسم عند نشر أول مادة فيه.</p>'
+    body = """<main class="wrap">
+  <header class="sec-hero"><h1>%s</h1><p>%s</p><span class="count">%d مادة</span></header>
+  <div class="grid-3">%s</div>
+</main>""" % (esc(cat), esc(desc), len(items), grid)
+    return head(cat + " | " + SITE["name"], desc, path, canonical=canon) + header(cat) + body + footer()
+
+
+def static_page(p, arts):
+    slug = p.get("slug") or p["_file"][:-3]
+    path = "/p/%s.html" % slug
+    body = """<main class="wrap page">
+  <header class="sec-hero"><h1>%s</h1></header>
+  <div class="art-body">%s</div>
+</main>""" % (esc(p.get("title", "")), md_body(p["body"]))
+    return head(p.get("title", "") + " | " + SITE["name"], p.get("summary", SITE["desc"]), path) + header() + body + footer()
+
+
+def sitemap(arts, pages):
+    urls = [(SITE["origin"] + "/", None)]
+    for a in arts:
+        urls.append((SITE["origin"] + article_path(a), a["date"]))
+    for cat in SECTIONS:
+        if any(a["category"] == cat for a in arts):
+            urls.append((SITE["origin"] + "/search/label/" + quote(cat, safe=""), None))
+    for p in pages:
+        urls.append((SITE["origin"] + "/p/%s.html" % (p.get("slug") or p["_file"][:-3]), None))
+    items = "".join(
+        "<url><loc>%s</loc>%s</url>" % (esc(u), "<lastmod>%s</lastmod>" % d if d else "") for u, d in urls)
+    return '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">%s</urlset>\n' % items
+
+
+def robots():
+    return "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % SITE["origin"]
+
+
+def feed(arts):
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%a, %d %b %Y %H:%M:%S +0000")
+    items = []
+    for a in arts[:20]:
+        link = SITE["origin"] + article_path(a)
+        items.append("""<item>
+  <title>%s</title>
+  <link>%s</link>
+  <guid isPermaLink="true">%s</guid>
+  <pubDate>%s</pubDate>
+  <category>%s</category>
+  <description>%s</description>
+</item>""" % (esc(a["title"]), esc(link), esc(link), esc(a["date"]), esc(a["category"]), esc(a.get("summary", ""))))
+    return """<?xml version="1.0" encoding="UTF-8"?>
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<channel>
+  <title>%s — %s</title>
+  <link>%s/</link>
+  <description>%s</description>
+  <language>ar</language>
+  <lastBuildDate>%s</lastBuildDate>
+  <atom:link href="%s/feed.xml" rel="self" type="application/rss+xml"/>
+  %s
+</channel>
+</rss>
+""" % (esc(SITE["name"]), esc(SITE["tagline"]), SITE["origin"], esc(SITE["desc"]), now, SITE["origin"], "\n".join(items))
+
+
+def search_index(arts):
+    return json.dumps([{
+        "t": a["title"], "u": article_path(a), "c": a["category"],
+        "d": fmt_date(a["date"]), "s": a.get("summary", "")[:180]
+    } for a in arts], ensure_ascii=False)
+
+
+def not_found():
+    body = """<main class="wrap page center">
+  <h1>404</h1><p>الصفحة التي تبحث عنها غير موجودة، أو تغيّر رابطها.</p>
+  <p><a class="btn" href="/">إلى الصفحة الرئيسية</a></p>
+</main>"""
+    return head("صفحة غير موجودة | " + SITE["name"], "404", "/404.html") + header() + body + footer()
+
+
+def main():
+    if os.path.isdir(OUT):
+        shutil.rmtree(OUT)
+    arts = load("articles")
+    for a in arts:
+        a.setdefault("slug", a["_file"][:-3])
+        a.setdefault("category", "أخبار تقنية")
+        a.setdefault("tags", [])
+    arts.sort(key=lambda a: a["date"], reverse=True)
+    pages = load("pages")
+    for p in pages:
+        p.setdefault("slug", p["_file"][:-3])
+
+    write("/index.html", homepage(arts))
+    for a in arts:
+        write(article_path(a), article_page(a, arts))
+    for cat in NAV:
+        items = [a for a in arts if a["category"] == cat]
+        write(section_url(cat), section_page(cat, items, arts))
+    for p in pages:
+        write("/p/%s.html" % p["slug"], static_page(p, arts))
+    write("/404.html", not_found())
+    write("/sitemap.xml", sitemap(arts, pages))
+    write("/robots.txt", robots())
+    write("/feed.xml", feed(arts))
+    write("/assets/search.json", search_index(arts))
+
+    # static assets
+    src = os.path.join(ROOT, "assets")
+    dst = os.path.join(OUT, "assets")
+    for dirpath, _dirs, files in os.walk(src):
+        rel = os.path.relpath(dirpath, src)
+        target = os.path.join(dst, rel) if rel != "." else dst
+        os.makedirs(target, exist_ok=True)
+        for f in files:
+            shutil.copy2(os.path.join(dirpath, f), os.path.join(target, f))
+    # admin (Decap CMS) is served as static files
+    adm = os.path.join(ROOT, "admin")
+    if os.path.isdir(adm):
+        shutil.copytree(adm, os.path.join(OUT, "admin"))
+    # GitHub Pages: no Jekyll processing
+    open(os.path.join(OUT, ".nojekyll"), "w").close()
+    print("built %d articles, %d pages" % (len(arts), len(pages)))
+
+
+if __name__ == "__main__":
+    main()

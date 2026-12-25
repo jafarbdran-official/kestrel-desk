@@ -14,6 +14,8 @@ OUT = os.path.join(ROOT, "_site")
 
 BASE = os.environ.get("SITE_BASE", "").rstrip("/")
 NOINDEX = os.environ.get("SITE_NOINDEX", "") not in ("", "0", "false")
+# languages whose site actually exists; the switcher and hreflang only show these
+ENABLED_LANGS = [x.strip() for x in os.environ.get("SITE_LANGS", "ar").split(",") if x.strip()]
 
 SITE = {
     "name": "جعفر بدران",
@@ -143,7 +145,7 @@ def head(title, desc, path, canonical=None, extra="", robots=None):
     canon = canonical if canonical is not None else SITE["origin"] + path
     alt = "\n".join(
         '  <link rel="alternate" hreflang="%s" href="%s%s">' % (code, base, path)
-        for code, _label, base in LANGS if code != "ar"
+        for code, _label, base in LANGS if code != "ar" and code in ENABLED_LANGS
     )
     if robots is None:
         robots = "noindex,nofollow" if NOINDEX else ""
@@ -184,7 +186,7 @@ def head(title, desc, path, canonical=None, extra="", robots=None):
 def header(active=""):
     langs = "".join(
         '<a class="lang%s" href="%s/" hreflang="%s">%s</a>' % (" on" if code == "ar" else "", base, code, label)
-        for code, label, base in LANGS
+        for code, label, base in LANGS if code in ENABLED_LANGS
     )
     nav = "".join(
         '<a class="pill%s" href="%s">%s</a>' % (" on" if active == c else "", section_url(c), esc(c))

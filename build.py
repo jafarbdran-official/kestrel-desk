@@ -12,6 +12,8 @@ ROOT = os.path.dirname(os.path.abspath(__file__))
 CONTENT = os.path.join(ROOT, "content")
 OUT = os.path.join(ROOT, "_site")
 
+BASE = os.environ.get("SITE_BASE", "").rstrip("/")
+
 SITE = {
     "name": "جعفر بدران",
     "tagline": "أخبار التقنية والأمن السيبراني",
@@ -484,6 +486,17 @@ def main():
     adm = os.path.join(ROOT, "admin")
     if os.path.isdir(adm):
         shutil.copytree(adm, os.path.join(OUT, "admin"))
+    if BASE:
+        import re as _re
+        for dirpath, _dirs, files in os.walk(OUT):
+            for f in files:
+                if not f.endswith(".html"):
+                    continue
+                fp = os.path.join(dirpath, f)
+                s2 = open(fp, encoding="utf-8").read()
+                s2 = _re.sub(r'(href|src)="/(?!/)', r'\1="%s/' % BASE, s2)
+                s2 = s2.replace('<body>', '<body data-base="%s">' % BASE, 1)
+                open(fp, "w", encoding="utf-8").write(s2)
     # GitHub Pages: no Jekyll processing
     open(os.path.join(OUT, ".nojekyll"), "w").close()
     print("built %d articles, %d pages" % (len(arts), len(pages)))

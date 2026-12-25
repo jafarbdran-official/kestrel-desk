@@ -23,6 +23,8 @@ jobs:
         with:
           python-version: '3.12'
       - name: Build static site
+        env:
+          SITE_BASE: /kestrel-desk
         run: python3 build.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

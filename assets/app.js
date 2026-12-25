@@ -24,7 +24,7 @@
   function render(items) {
     if (!items.length) { results.innerHTML = '<a><small>لا نتائج</small>جرّب كلمة أخرى</a>'; return; }
     results.innerHTML = items.slice(0, 8).map(function (r) {
-      return '<a href="' + r.u + '"><small>' + r.c + ' · ' + r.d + '</small>' + r.t + '</a>';
+      return '<a href="' + (document.body.getAttribute('data-base')||'') + r.u + '"><small>' + r.c + ' · ' + r.d + '</small>' + r.t + '</a>';
     }).join('');
   }
 
@@ -43,7 +43,7 @@
         }));
       };
       if (index) return run();
-      fetch('/assets/search.json').then(function (r) { return r.json(); }).then(function (d) { index = d; run(); })
+      fetch((document.body.getAttribute('data-base')||'')+'/assets/search.json').then(function (r) { return r.json(); }).then(function (d) { index = d; run(); })
         .catch(function () { results.innerHTML = '<a><small>تعذّر البحث</small>حاول مرة أخرى</a>'; });
     });
   }

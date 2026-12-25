@@ -177,7 +177,6 @@ def head(title, desc, path, canonical=None, extra="", robots=None):
 </head>
 <body>
 <script>try{if(localStorage.getItem('jb-mode')==='day')document.body.classList.add('day');}catch(e){}</script>
-<div class="testbar">نسخة تجريبية على GitHub Pages — الموقع الرسمي: <a href="https://news.jafarbdran.com/">news.jafarbdran.com</a></div>
 """ % (esc(title), esc(desc), SITE["author"], robots_tag, esc(canon), alt, SITE["origin"], path,
        esc(SITE["name"]), esc(SITE["name"]), esc(title), esc(desc), esc(canon), extra)
 
@@ -535,6 +534,7 @@ def main():
     write("/feeds/posts/default", blogger_feed(arts))
     write("/sitemap.xml", sitemap(arts, pages))
     write("/robots.txt", robots())
+    write("/CNAME", SITE["origin"].replace("https://", "").strip("/") + "\n")
     write("/feed.xml", feed(arts))
     write("/assets/search.json", search_index(arts))
 

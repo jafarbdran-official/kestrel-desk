@@ -10,8 +10,8 @@ publish_mode: simple
 media_folder: "assets/covers"
 public_folder: "/assets/covers"
 
-site_url: https://jafarbdran-official.github.io/kestrel-desk/
-display_url: https://jafarbdran-official.github.io/kestrel-desk/
+site_url: https://news.jafarbdran.com/
+display_url: https://news.jafarbdran.com/
 
 collections:
   - name: articles

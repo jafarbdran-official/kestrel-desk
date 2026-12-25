@@ -455,13 +455,35 @@ def not_found():
 def stub_page(entry):
     path = entry["path"]
     title = entry.get("title") or "مادة قيد النقل"
-    body = """<main class="wrap page center">
-  <span class="chip chip-lg">قيد النقل</span>
-  <h1 style="margin:16px 0 10px">%s</h1>
-  <p>هذه المادة موجودة على الموقع الحالي، وستُبنى هنا مع بقية الأرشيف بعد وصول نسخة التصدير الكاملة. الرابط محفوظ كما هو، فلا يتغيّر شيء على القارئ.</p>
-  <p><a class="btn" href="%s%s">اقرأها الآن على الموقع الحالي</a></p>
-</main>""" % (esc(title), SITE["origin"], path)
-    return head(title + " | " + SITE["name"], "مادة قيد النقل", path, extra="", robots="noindex,nofollow") + header() + body + footer()
+    date = entry.get("date") or ""
+    date_html = ('<div class="byline"><span class="by">%s</span><span class="dot"></span><time datetime="%s">%s</time></div>'
+                 % (esc(SITE["author"]), esc(date), esc(fmt_date(date)))) if date else ""
+    schema = {
+        "@context": "https://schema.org",
+        "@type": "NewsArticle",
+        "headline": title,
+        "datePublished": (date + "T00:00:00+03:00") if date else None,
+        "dateModified": (date + "T00:00:00+03:00") if date else None,
+        "inLanguage": "ar",
+        "mainEntityOfPage": SITE["origin"] + path,
+        "author": {"@type": "Person", "name": SITE["author"], "url": "https://www.jafarbdran.com/"},
+        "publisher": {"@type": "NewsMediaOrganization", "name": "الأخبار التقنية | جعفر بدران",
+                      "logo": {"@type": "ImageObject", "url": SITE["origin"] + SITE["logo"], "width": 512, "height": 512}},
+    }
+    extra = '<script type="application/ld+json">%s</script>' % json.dumps(schema, ensure_ascii=False)
+    body = """<main class="wrap page">
+  <nav class="crumbs"><a href="/">الرئيسية</a></nav>
+  <div class="art-head">
+    <span class="chip chip-lg">قيد النقل</span>
+    <h1>%s</h1>
+    %s
+  </div>
+  <div class="art-body">
+    <p>هذه المادة موجودة على الموقع الحالي، وستُبنى هنا مع بقية الأرشيف بعد وصول نسخة التصدير الكاملة. الرابط محفوظ كما هو، وتاريخ النشر الأصلي محفوظ كما هو، فلا يتغيّر شيء على القارئ.</p>
+    <p><a href="%s%s">اقرأها الآن على الموقع الحالي</a></p>
+  </div>
+</main>""" % (esc(title), date_html, SITE["origin"], path)
+    return head(title + " | " + SITE["name"], "مادة قيد النقل", path, extra=extra, robots="noindex,follow") + header() + body + footer()
 
 
 def blogger_feed(arts):

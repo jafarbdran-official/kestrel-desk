@@ -13,6 +13,7 @@ CONTENT = os.path.join(ROOT, "content")
 OUT = os.path.join(ROOT, "_site")
 
 BASE = os.environ.get("SITE_BASE", "").rstrip("/")
+NOINDEX = os.environ.get("SITE_NOINDEX", "") not in ("", "0", "false")
 
 SITE = {
     "name": "جعفر بدران",
@@ -138,12 +139,15 @@ def read_time(body):
     return max(1, round(words / 180))
 
 
-def head(title, desc, path, canonical=None, extra=""):
+def head(title, desc, path, canonical=None, extra="", robots=None):
     canon = canonical if canonical is not None else SITE["origin"] + path
     alt = "\n".join(
         '  <link rel="alternate" hreflang="%s" href="%s%s">' % (code, base, path)
         for code, _label, base in LANGS if code != "ar"
     )
+    if robots is None:
+        robots = "noindex,nofollow" if NOINDEX else ""
+    robots_tag = ('<meta name="robots" content="%s">' % robots) if robots else ""
     return """<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
@@ -152,6 +156,7 @@ def head(title, desc, path, canonical=None, extra=""):
 <title>%s</title>
 <meta name="description" content="%s">
 <meta name="author" content="%s">
+%s
 <link rel="canonical" href="%s">
 %s
   <link rel="alternate" hreflang="ar" href="%s%s">
@@ -173,7 +178,7 @@ def head(title, desc, path, canonical=None, extra=""):
 <body>
 <script>try{if(localStorage.getItem('jb-mode')==='day')document.body.classList.add('day');}catch(e){}</script>
 <div class="testbar">نسخة تجريبية على GitHub Pages — الموقع الرسمي: <a href="https://news.jafarbdran.com/">news.jafarbdran.com</a></div>
-""" % (esc(title), esc(desc), esc(SITE["author"]), esc(canon), alt, SITE["origin"], path,
+""" % (esc(title), esc(desc), SITE["author"], robots_tag, esc(canon), alt, SITE["origin"], path,
        esc(SITE["name"]), esc(SITE["name"]), esc(title), esc(desc), esc(canon), extra)
 
 
@@ -400,6 +405,8 @@ def sitemap(arts, pages):
 
 
 def robots():
+    if NOINDEX:
+        return "User-agent: *\nDisallow: /\n"
     return "User-agent: *\nAllow: /\n\nSitemap: %s/sitemap.xml\n" % SITE["origin"]
 
 
@@ -446,6 +453,51 @@ def not_found():
     return head("صفحة غير موجودة | " + SITE["name"], "404", "/404.html") + header() + body + footer()
 
 
+def stub_page(entry):
+    path = entry["path"]
+    title = entry.get("title") or "مادة قيد النقل"
+    body = """<main class="wrap page center">
+  <span class="chip chip-lg">قيد النقل</span>
+  <h1 style="margin:16px 0 10px">%s</h1>
+  <p>هذه المادة موجودة على الموقع الحالي، وستُبنى هنا مع بقية الأرشيف بعد وصول نسخة التصدير الكاملة. الرابط محفوظ كما هو، فلا يتغيّر شيء على القارئ.</p>
+  <p><a class="btn" href="%s%s">اقرأها الآن على الموقع الحالي</a></p>
+</main>""" % (esc(title), SITE["origin"], path)
+    return head(title + " | " + SITE["name"], "مادة قيد النقل", path, extra="", robots="noindex,nofollow") + header() + body + footer()
+
+
+def blogger_feed(arts):
+    """Blogger-shaped RSS for the licensee that ingests /feeds/posts/default?alt=rss."""
+    now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.000+03:00")
+    items = []
+    for a in arts[:20]:
+        link = SITE["origin"] + article_path(a)
+        items.append("""<entry>
+  <id>tag:blogger.com,1999:blog-0.post-%s</id>
+  <published>%sT00:00:00.000+03:00</published>
+  <updated>%sT00:00:00.000+03:00</updated>
+  <title type="text">%s</title>
+  <content type="html">%s</content>
+  <link rel="alternate" type="text/html" href="%s" title="%s"/>
+  <author><name>%s</name><uri>https://www.jafarbdran.com/</uri></author>
+  <category scheme="http://www.blogger.com/atom/ns#" term="%s"/>
+</entry>""" % (a["slug"], a["date"], a["date"], esc(a["title"]), esc(md_body(a["body"])), esc(link), esc(a["title"]), esc(SITE["author"]), esc(a["category"])))
+    return """<?xml version="1.0" encoding="UTF-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom" xmlns:openSearch="http://a9.com/-/spec/opensearchrss/1.0/" xmlns:thr="http://purl.org/syndication/thread/1.0">
+  <id>tag:blogger.com,1999:blog-0</id>
+  <updated>%s</updated>
+  <title type="text">%s — %s</title>
+  <subtitle type="text">%s</subtitle>
+  <link rel="http://schemas.google.com/g/2005#feed" type="application/atom+xml" href="%s/feeds/posts/default"/>
+  <link rel="alternate" type="text/html" href="%s/"/>
+  <link rel="self" type="application/atom+xml" href="%s/feeds/posts/default?alt=rss"/>
+  <author><name>%s</name></author>
+  <generator version="7.00">Blogger</generator>
+  <openSearch:totalResults>%d</openSearch:totalResults>
+  %s
+</feed>
+""" % (now, esc(SITE["name"]), esc(SITE["tagline"]), esc(SITE["desc"]), SITE["origin"], SITE["origin"], SITE["origin"], esc(SITE["author"]), len(arts), "\n".join(items))
+
+
 def main():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -468,6 +520,19 @@ def main():
     for p in pages:
         write("/p/%s.html" % p["slug"], static_page(p, arts))
     write("/404.html", not_found())
+    # every published path must resolve, including untidy auto-slugs
+    urlmap = []
+    mp = os.path.join(CONTENT, "urlmap.json")
+    if os.path.exists(mp):
+        urlmap = json.load(open(mp, encoding="utf-8"))
+    made = set(["/", "/404.html", "/feed.xml", "/sitemap.xml", "/robots.txt"])
+    made |= set(article_path(a) for a in arts)
+    made |= set(section_url(c) for c in NAV)
+    made |= set("/p/%s.html" % p["slug"] for p in pages)
+    missing = [e for e in urlmap if e["path"] not in made]
+    for e in missing:
+        write(e["path"], stub_page(e))
+    write("/feeds/posts/default", blogger_feed(arts))
     write("/sitemap.xml", sitemap(arts, pages))
     write("/robots.txt", robots())
     write("/feed.xml", feed(arts))
@@ -499,7 +564,7 @@ def main():
                 open(fp, "w", encoding="utf-8").write(s2)
     # GitHub Pages: no Jekyll processing
     open(os.path.join(OUT, ".nojekyll"), "w").close()
-    print("built %d articles, %d pages" % (len(arts), len(pages)))
+    print("built %d articles, %d pages, %d URL stubs of %d mapped paths" % (len(arts), len(pages), len(missing), len(urlmap)))
 
 
 if __name__ == "__main__":

@@ -25,6 +25,7 @@ jobs:
       - name: Build static site
         env:
           SITE_BASE: /kestrel-desk
+          SITE_NOINDEX: '1'
         run: python3 build.py
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3

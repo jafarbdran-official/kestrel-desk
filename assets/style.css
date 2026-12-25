@@ -97,18 +97,16 @@ main{padding-block:26px 60px}
 .dot{width:3px;height:3px;border-radius:50%;background:currentColor;opacity:.6}
 
 /* lead */
-.lead-wrap{margin-bottom:26px}
-.card-lg{border-radius:20px}
-.card-lg .card-link{position:relative;display:block;min-height:clamp(300px,46vw,470px)}
-.card-lg .thumb{position:absolute;inset:0;aspect-ratio:auto}
+.lead-wrap{margin-bottom:30px}
+.card-lg{border-radius:20px;background:linear-gradient(180deg,var(--panel-2),var(--panel))}
+.card-lg .card-link{display:block}
+.card-lg .thumb{position:relative;aspect-ratio:16/9;border-radius:20px 20px 0 0}
 .card-lg .thumb::after{content:"";position:absolute;inset:0;
-  background:linear-gradient(180deg,rgba(5,14,26,.15) 0%,rgba(5,14,26,.62) 52%,rgba(5,14,26,.94) 100%)}
-.card-lg .card-body{position:relative;padding:26px clamp(18px,3vw,38px) 30px;justify-content:flex-end;
-  min-height:clamp(300px,46vw,470px);gap:12px}
-.card-lg h3{font-size:clamp(23px,3.1vw,40px);color:#fff;max-width:26ch;line-height:1.25;text-shadow:0 2px 22px rgba(0,0,0,.45)}
-.card-lg p{color:#DCE6F3;font-size:15px;-webkit-line-clamp:2;max-width:60ch}
-.card-lg .meta{color:#C7D5E6;margin-top:2px}
-.card-lg .chip{background:linear-gradient(180deg,var(--gold-lt),var(--gold));color:#08182B;border:0}
+  background:linear-gradient(180deg,transparent 62%,rgba(5,14,26,.45) 100%)}
+.card-lg .card-body{position:relative;padding:20px clamp(16px,2.4vw,30px) 26px;gap:10px;min-height:0}
+.card-lg h3{font-size:clamp(24px,3vw,38px);line-height:1.24;max-width:34ch}
+.card-lg p{font-size:16px;line-height:1.75;-webkit-line-clamp:3;max-width:72ch;color:var(--fg-2)}
+.card-lg .meta{margin-top:4px}
 
 /* section blocks */
 .sec-block{margin-block:34px}
@@ -217,3 +215,5 @@ body.day .logo-night{display:none}
 body.day .logo-day{display:block}
 .site-foot .logo-night,.site-foot .logo-day{height:38px;width:auto}
 .empty{color:var(--muted);font-size:15px;padding:26px;border:1px dashed var(--line);border-radius:14px;text-align:center}
+body.day .testbar{background:linear-gradient(90deg,rgba(201,162,39,.22),rgba(201,162,39,.10));color:#4A3B14}
+body.day .testbar a{color:#6B5310}

@@ -1,6 +1,7 @@
 /* small, dependency-free behaviour */
 (function () {
   var body = document.body;
+  if (/[?&]mode=day/.test(location.search)) body.classList.add('day');
   var modeBtn = document.getElementById('modeBtn');
   if (modeBtn) modeBtn.addEventListener('click', function () {
     body.classList.toggle('day');

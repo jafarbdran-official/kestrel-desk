@@ -1,9 +1,9 @@
 backend:
   name: github
-  repo: REPO_PLACEHOLDER
+  repo: jafarbdran-official/kestrel-desk
   branch: main
   auth_type: pkce
-  app_id: OAUTH_CLIENT_ID_PLACEHOLDER
+  app_id: Ov23liCwwFbHWM6MiGlC
 
 locale: ar
 publish_mode: simple

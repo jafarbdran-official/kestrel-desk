@@ -313,7 +313,7 @@ def article_page(a, arts):
         "headline": a["title"],
         "description": a.get("summary", ""),
         "datePublished": a["date"] + "T00:00:00+03:00",
-        "dateModified": a["date"] + "T00:00:00+03:00",
+        "dateModified": (a.get("updated") or a["date"]) + "T00:00:00+03:00",
         "inLanguage": "ar",
         "mainEntityOfPage": SITE["origin"] + href,
         "image": [SITE["origin"] + a.get("cover", "")],

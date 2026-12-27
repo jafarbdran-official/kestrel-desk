@@ -372,7 +372,7 @@ def article_page(a, arts):
 def section_page(cat, items, arts):
     slug, desc = SECTIONS[cat]
     path = "/sections/%s.html" % slug
-    canon = SITE["origin"] + "/search/label/" + quote(cat, safe="")
+    canon = SITE["origin"] + path
     grid = "".join(card(a) for a in items) or '<p class="empty">لا مواد في هذا القسم بعد — سيُبنى القسم عند نشر أول مادة فيه.</p>'
     body = """<main class="wrap">
   <header class="sec-hero"><h1>%s</h1><p>%s</p><span class="count">%d مادة</span></header>
@@ -395,9 +395,6 @@ def sitemap(arts, pages):
     urls = [(SITE["origin"] + "/", None)]
     for a in arts:
         urls.append((SITE["origin"] + article_path(a), a["date"]))
-    for cat in SECTIONS:
-        if any(a["category"] == cat for a in arts):
-            urls.append((SITE["origin"] + "/search/label/" + quote(cat, safe=""), None))
     for p in pages:
         urls.append((SITE["origin"] + "/p/%s.html" % (p.get("slug") or p["_file"][:-3]), None))
     items = "".join(
@@ -473,19 +470,25 @@ def stub_page(entry):
                       "logo": {"@type": "ImageObject", "url": SITE["origin"] + SITE["logo"], "width": 512, "height": 512}},
     }
     extra = '<script type="application/ld+json">%s</script>' % json.dumps(schema, ensure_ascii=False)
+    link_html = ""
+    if entry.get("match"):
+        link_html = '<p><a href="%s">%s</a></p>' % (esc(entry["match"]), esc(T["stub_link"]))
+    elif entry.get("orig"):
+        link_html = '<p><a href="%s%s">%s</a></p>' % (ORIGIN.replace("en-news", "news") if LANG != "ar" else ORIGIN, entry["orig"], esc(T["stub_link"]))
     body = """<main class="wrap page">
   <nav class="crumbs"><a href="/">الرئيسية</a></nav>
   <div class="art-head">
     <span class="chip chip-lg">قيد النقل</span>
-    <h1>%s</h1>
+    %s
     %s
   </div>
   <div class="art-body">
-    <p>هذه المادة موجودة على الموقع الحالي، وستُبنى هنا مع بقية الأرشيف بعد وصول نسخة التصدير الكاملة. الرابط محفوظ كما هو، وتاريخ النشر الأصلي محفوظ كما هو، فلا يتغيّر شيء على القارئ.</p>
-    <p><a href="%s%s">اقرأها الآن على الموقع الحالي</a></p>
+    <p>هذه المادة من الأرشيف القديم، ورابطها محفوظ كما هو. ستُبنى هنا كاملة بعد وصول نسخة التصدير، ويبقى العنوان وتاريخ النشر كما هما.</p>
+    %s
   </div>
-</main>""" % (esc(title), date_html, SITE["origin"], path)
-    return head(title + " | " + SITE["name"], "مادة قيد النقل", path, extra=extra, robots="noindex,follow") + header() + body + footer()
+</main>""" % (('<h1>%s</h1>' % esc(title)) if title else "", date_html, link_html)
+    doc_title = (title + " | " + SITE["name"]) if title else SITE["name"]
+    return head(doc_title, "مادة قيد النقل", path, extra=extra, robots="noindex,follow") + header() + body + footer()
 
 
 def blogger_feed(arts):

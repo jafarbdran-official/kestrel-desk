@@ -528,6 +528,26 @@ def blogger_feed(arts):
 """ % (now, esc(SITE["name"]), esc(SITE["tagline"]), esc(SITE["desc"]), SITE["origin"], SITE["origin"], SITE["origin"], esc(SITE["author"]), len(arts), "\n".join(items))
 
 
+COVER_NOTE_RE = re.compile(
+    r"(وصف الغلاف|Descrição da capa|Beschreibung des Covers|description de la couverture"
+    r"|descripción de la portada|описание обложки|cover description|beschrijving van de omslag)",
+    re.I)
+
+
+def assert_no_production_notes(arts):
+    """Fail the build if an article body still carries a cover-description / production note."""
+    bad = []
+    for a in arts:
+        for para in (a.get("body") or "").split("\n\n"):
+            if COVER_NOTE_RE.search(para):
+                bad.append((a.get("slug") or a.get("_file"), para.strip()[:90]))
+                break
+    if bad:
+        for slug, para in bad:
+            print("BUILD FAILED: production note left in %s -> %s" % (slug, para))
+        raise SystemExit(1)
+
+
 def main():
     if os.path.isdir(OUT):
         shutil.rmtree(OUT)
@@ -537,6 +557,7 @@ def main():
         a.setdefault("category", "أخبار تقنية")
         a.setdefault("tags", [])
     arts.sort(key=lambda a: a["date"], reverse=True)
+    assert_no_production_notes(arts)
     pages = load("pages")
     for p in pages:
         p.setdefault("slug", p["_file"][:-3])

@@ -460,6 +460,54 @@ def static_page(p, arts):
     return head(p.get("title", "") + " | " + SITE["name"], p.get("summary", SITE["desc"]), path) + header() + body + footer()
 
 
+
+def redirect_page(old, new):
+    """Static redirect for a renamed slug. GitHub Pages serves files only, so this is a
+    zero-second meta refresh plus a canonical, not an HTTP 301."""
+    target = new if new.startswith("http") else ORIGIN + new
+    return """<!DOCTYPE html>
+<html lang="%s" dir="%s">
+<head>
+<meta charset="utf-8">
+<title>%s</title>
+<link rel="canonical" href="%s">
+<meta name="robots" content="noindex,follow">
+<meta http-equiv="refresh" content="0; url=%s">
+<script>location.replace(%s);</script>
+</head>
+<body><p><a href="%s">%s</a></p></body>
+</html>
+""" % (LANG, "rtl" if LANG == "ar" else "ltr", esc(target), esc(target), esc(new), json.dumps(new), esc(new), esc(new))
+
+
+SLUG_TAIL = set(("de del la el los las un una unos unas que y e o u con por para en su sus al a se no es lo "
+                 "como pero sin entre desde hasta sobre tras ni the and of to in for with on at by from as or "
+                 "but not is its an der die das und oder mit von zu im fur auf bei aus nach uber des du et ou "
+                 "avec pour dans sur par au aux le les une do da dos com em na os um uma i v na s po dlya ot do "
+                 "iz ne ili kak chto pri ob o").split())
+
+
+def slug_problems(arts):
+    """Slugs a new article must not ship with: too short, all digits, auto-generated, or cut on a word."""
+    baseline = set()
+    bp = os.path.join(CONTENT, "slug-baseline.json")
+    if os.path.exists(bp):
+        baseline = set(json.load(open(bp, encoding="utf-8")))
+    bad = []
+    for a in arts:
+        slug = a["slug"]
+        if slug in baseline:
+            continue
+        tail = slug.split("-")[-1].lower()
+        if len(slug) <= 3 or slug.isdigit():
+            bad.append((slug, "too short or all digits"))
+        elif re.fullmatch(r"(blog-post|post)[_-]?\d+", slug):
+            bad.append((slug, "auto-generated slug"))
+        elif tail in SLUG_TAIL and not slug.endswith("hands-on"):
+            bad.append((slug, "cut on a word: " + tail))
+    return bad
+
+
 def sitemap(arts, pages):
     urls = [(SITE["origin"] + "/", None)]
     for a in arts:
@@ -544,9 +592,9 @@ def stub_page(entry):
     extra = '<script type="application/ld+json">%s</script>' % json.dumps(schema, ensure_ascii=False)
     link_html = ""
     if entry.get("match"):
-        link_html = '<p><a href="%s">%s</a></p>' % (esc(entry["match"]), esc(T["stub_link"]))
+        link_html = '<p><a href="%s">%s</a></p>' % (esc(entry["match"]), "اقرأ المادة كاملة")
     elif entry.get("orig"):
-        link_html = '<p><a href="%s%s">%s</a></p>' % (ORIGIN.replace("en-news", "news") if LANG != "ar" else ORIGIN, entry["orig"], esc(T["stub_link"]))
+        link_html = '<p><a href="%s%s">%s</a></p>' % (ORIGIN.replace("en-news", "news") if LANG != "ar" else ORIGIN, entry["orig"], "اقرأ المادة كاملة")
     body = """<main class="wrap page">
   <nav class="crumbs"><a href="/">الرئيسية</a></nav>
   <div class="art-head">
@@ -632,6 +680,10 @@ def main():
         if stale:
             raise SystemExit("BUILD FAILED: %d article(s) are missing from content/langindex.json (%s), "
                              "regenerate it before pushing: %s" % (len(stale), LANG, ", ".join(stale[:3])))
+    for slug, why in slug_problems(arts):
+        print("BUILD FAILED: slug %r: %s" % (slug, why))
+        raise SystemExit(1)
+
     pages = load("pages")
     for p in pages:
         p.setdefault("slug", p["_file"][:-3])
@@ -654,9 +706,19 @@ def main():
     made |= set(article_path(a) for a in arts)
     made |= set(section_url(c) for c in NAV)
     made |= set("/p/%s.html" % p["slug"] for p in pages)
-    missing = [e for e in urlmap if e["path"] not in made]
+    redirects = {}
+    rp = os.path.join(CONTENT, "redirects.json")
+    if os.path.exists(rp):
+        redirects = json.load(open(rp, encoding="utf-8"))
+    # a renamed slug keeps a redirect page at the old path, so it is not a stub
+    missing = [e for e in urlmap if e["path"] not in made and e["path"] not in redirects]
     for e in missing:
         write(e["path"], stub_page(e))
+
+    # renamed slugs: the old path keeps a static redirect so a published link never breaks
+    for old, new in redirects.items():
+        if old not in made:
+            write(old, redirect_page(old, new))
     write("/feeds/posts/default", blogger_feed(arts))
     write("/sitemap.xml", sitemap(arts, pages))
     write("/robots.txt", robots())

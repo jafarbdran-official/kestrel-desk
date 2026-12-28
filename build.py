@@ -263,7 +263,25 @@ def card(a, big=False):
        esc(a["date"]), esc(fmt_date(a["date"])))
 
 
+COVER_IMG_RE = re.compile(r'<img([^>]*?)src="(/assets/covers/[^"]+?\.webp)"([^>]*?)>')
+
+
+def add_srcset(html):
+    """Give every cover image a 640w variant and a sizes hint so phones fetch a small file."""
+    def repl(m):
+        path = m.group(2)
+        variant = path[:-5] + "-640.webp"
+        if not os.path.exists(os.path.join(ROOT, variant.lstrip("/"))):
+            return m.group(0)
+        return ('<img%ssrc="%s" srcset="%s 640w, %s 1200w" '
+                'sizes="(max-width:720px) 100vw, 640px" decoding="async"%s>'
+                % (m.group(1), path, variant, path, m.group(3)))
+    return COVER_IMG_RE.sub(repl, html)
+
+
 def write(path, content):
+    if path.endswith('.html'):
+        content = add_srcset(content)
     full = os.path.join(OUT, path.lstrip("/"))
     os.makedirs(os.path.dirname(full), exist_ok=True)
     with open(full, "w", encoding="utf-8") as f:
@@ -273,7 +291,7 @@ def write(path, content):
 def homepage(arts):
     lead = arts[0]
     top = arts[1:4]
-    latest = arts[4:8]
+    latest = arts[4:12]
     by_sec = {}
     for a in arts:
         by_sec.setdefault(a["category"], []).append(a)
@@ -282,7 +300,7 @@ def homepage(arts):
     latest_html = "".join(
         """<li class="row">
   <a href="%s"><div class="row-thumb"><img src="%s" alt="" loading="lazy" width="220" height="140"></div>
-  <div><span class="chip">%s</span><h4>%s</h4><div class="meta"><time datetime="%s">%s</time></div></div></a>
+  <div class="row-txt"><span class="chip">%s</span><h4>%s</h4><div class="meta"><time datetime="%s">%s</time></div></div></a>
 </li>""" % (article_path(a), esc(a.get("cover", "")), esc(a["category"]), esc(a["title"]), a["date"], esc(fmt_date(a["date"])))
         for a in latest)
 
@@ -299,7 +317,7 @@ def homepage(arts):
     body = """<main class="wrap">
   <section class="lead-wrap">%s</section>
   <section class="sec-block"><div class="sec-head"><h2>أهم الأخبار</h2></div><div class="grid-3">%s</div></section>
-  <section class="sec-block"><div class="sec-head"><h2>آخر ما نُشر</h2><a class="more" href="/feed.xml">RSS</a></div><ul class="rows">%s</ul></section>
+  <section class="sec-block"><div class="sec-head"><h2>آخر الأخبار</h2><a class="more" href="/feed.xml">RSS</a></div><ul class="rows">%s</ul></section>
   %s
 </main>""" % (card(lead, big=True), top_html, latest_html, "\n".join(blocks))
     return head(SITE["name"] + " | " + SITE["tagline"], SITE["desc"], "/") + header() + body + footer()

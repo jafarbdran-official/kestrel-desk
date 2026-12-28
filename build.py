@@ -40,6 +40,17 @@ LANGS = [
 LANG = SITE["lang"]
 ORIGIN = SITE["origin"]
 
+SAME_AS = [
+    "https://www.jafarbdran.com/",
+    "https://x.com/Jafarbdran3",
+    "https://instagram.com/jafar_bdran",
+    "https://www.facebook.com/jafarbadran4",
+    "https://www.linkedin.com/in/jafar-bader2/",
+    "https://t.me/jafarbdran",
+    "https://t.me/jbjafarbdran",
+]
+
+
 # ---- cross-language links -------------------------------------------------
 # hreflang comes from content/langindex.json, which is generated from all seven
 # sites: it records the paths each site really serves, and the few articles whose
@@ -399,7 +410,7 @@ def article_page(a, arts):
         "publisher": {
             "@type": "NewsMediaOrganization",
             "name": "الأخبار التقنية | جعفر بدران",
-            "url": ORIGIN + "/", "sameAs": ["https://www.jafarbdran.com/"],
+            "url": ORIGIN + "/", "sameAs": SAME_AS,
             "logo": {"@type": "ImageObject", "url": SITE["origin"] + SITE["logo"], "width": 512, "height": 512},
         },
         "articleSection": a.get("category", ""),
@@ -551,7 +562,7 @@ def site_schema():
         "name": SITE["name"] + " | " + SITE["tagline"],
         "url": ORIGIN + "/",
         "logo": {"@type": "ImageObject", "url": ORIGIN + "/assets/logo.png", "width": 512, "height": 512},
-        "sameAs": ["https://www.jafarbdran.com/"],
+        "sameAs": SAME_AS,
     }
     web = {
         "@context": "https://schema.org", "@type": "WebSite",

@@ -251,7 +251,7 @@ def header(active=""):
         '<a class="lang%s" href="%s/" hreflang="%s">%s</a>' % (" on" if code == "ar" else "", base, code, label)
         for code, label, base in LANGS if code in ENABLED_LANGS
     )
-    nav = "".join(
+    nav = '<a class="pill%s" href="/">%s</a>' % (" on" if active == "" else "", esc("الرئيسية")) + "".join(
         '<a class="pill%s" href="%s">%s</a>' % (" on" if active == c else "", section_url(c), esc(c))
         for c in NAV
     )

@@ -892,6 +892,7 @@ def main():
     write("/news-sitemap.xml", news_sitemap(arts))
     write("/author/jafar.html", author_page(pages, arts))
     write("/robots.txt", robots())
+    write("/5338d8a1c30740a5be4e6a99a8723d2c.txt", "5338d8a1c30740a5be4e6a99a8723d2c\n")
     write("/CNAME", SITE["origin"].replace("https://", "").strip("/") + "\n")
     write("/feed.xml", feed(arts))
     write("/assets/search.json", search_index(arts))

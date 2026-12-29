@@ -296,7 +296,7 @@ def footer():
       <div><strong>%s</strong><small>%s</small></div>
     </div>
     <div class="foot-links">
-      <a href="/p/about.html">من نحن</a>
+      <a href="/p/about.html">من أنا</a>
       <a href="/p/editorial-policy.html">السياسة التحريرية والتصحيحات</a>
       <a href="/p/contact.html">اتصل بنا</a>
       <a href="/feed.xml">RSS</a>
@@ -407,7 +407,7 @@ def article_page(a, arts):
         "inLanguage": "ar",
         "mainEntityOfPage": SITE["origin"] + href,
         "image": [SITE["origin"] + a.get("cover", "")],
-        "author": {"@type": "Person", "name": SITE["author"], "url": "https://www.jafarbdran.com/"},
+        "author": {"@type": "Person", "name": SITE["author"], "description": "أنا جعفر بدران، خبير في الأمن السيبراني وحماية الحسابات، وصحفي متخصص في الأمن السيبراني والإعلام الرقمي.", "url": "https://www.jafarbdran.com/"},
         "publisher": {
             "@type": "NewsMediaOrganization",
             "name": "الأخبار التقنية | جعفر بدران",
@@ -608,7 +608,7 @@ def author_page(pages, arts):
             about = p
     bio = md_body(about["body"]) if about else ""
     person = {"@context": "https://schema.org", "@type": "Person", "name": SITE["author"],
-              "url": ORIGIN + "/author/jafar.html", "jobTitle": SITE["tagline"],
+              "url": ORIGIN + "/author/jafar.html", "description": "أنا جعفر بدران، خبير في الأمن السيبراني وحماية الحسابات، وصحفي متخصص في الأمن السيبراني والإعلام الرقمي.", "jobTitle": SITE["tagline"],
               "worksFor": {"@type": "Organization", "name": SITE["name"], "url": ORIGIN + "/"},
               "sameAs": ["https://www.jafarbdran.com/"]}
     items = "".join('<li><a href="%s">%s</a><div class="meta"><time datetime="%s">%s</time></div></li>'

@@ -15,7 +15,7 @@ summary: "عناوين المراسلة الرسمية."
 
 <h2>تصحيح خبر</h2>
 
-أرسل رابط المادة ووصف الخطأ إلى <a href="mailto:contact@jafarbdran.com">contact@jafarbdran.com</a>، ويُعامَل الطلب بحسب [السياسة التحريرية](/p/editorial-policy.html).
+أرسل رابط المادة ووصف الخطأ إلى [contact@jafarbdran.com](mailto:contact@jafarbdran.com)، ويُعامَل الطلب بحسب [السياسة التحريرية](/p/editorial-policy.html).
 
 <h2>الموقع الرسمي</h2>
 

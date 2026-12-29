@@ -7,7 +7,7 @@ summary: "عناوين المراسلة الرسمية."
 <h2>المراسلة</h2>
 
 <ul>
-<li><strong>contact@jafarbdran.com</strong> — البريد الرسمي المعتمد لكل المراسلات العامة.</li>
+<li><strong>jfrbdran@gmail.com</strong> — البريد الرسمي المعتمد لكل المراسلات العامة.</li>
 <li><strong>press@jafarbdran.com</strong> — للجهات الإعلامية والنشر والشراكات.</li>
 <li><strong>privacy@jafarbdran.com</strong> — لطلبات الخصوصية وحذف البيانات.</li>
 <li><strong>legal@jafarbdran.com</strong> — للإشعارات القانونية.</li>
@@ -15,8 +15,8 @@ summary: "عناوين المراسلة الرسمية."
 
 <h2>تصحيح خبر</h2>
 
-أرسل رابط المادة ووصف الخطأ إلى contact@jafarbdran.com، ويُعامَل الطلب بحسب <a href="/p/editorial-policy.html">السياسة التحريرية</a>.
+أرسل رابط المادة ووصف الخطأ إلى jfrbdran@gmail.com، ويُعامَل الطلب بحسب [السياسة التحريرية](/p/editorial-policy.html).
 
 <h2>الموقع الرسمي</h2>
 
-الموقع الشخصي والخدمات: <a href="https://www.jafarbdran.com/" rel="noopener">jafarbdran.com</a>
+الموقع الشخصي والخدمات: [jafarbdran.com](https://www.jafarbdran.com/)

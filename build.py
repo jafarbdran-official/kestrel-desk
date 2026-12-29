@@ -682,9 +682,11 @@ def feed(arts):
   <pubDate>%s</pubDate>
   <category>%s</category>
   <description>%s</description>
-</item>""" % (esc(a["title"]), esc(link), esc(link), esc(a["date"]), esc(a["category"]), esc(a.get("summary", ""))))
+  <content:encoded><![CDATA[%s]]></content:encoded>
+</item>""" % (esc(a["title"]), esc(link), esc(link), esc(a["date"]), esc(a["category"]), esc(a.get("summary", "")),
+               md_body(a["body"]).replace("]]>", "]]]]><![CDATA[>")))
     return """<?xml version="1.0" encoding="UTF-8"?>
-<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
+<rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">
 <channel>
   <title>%s — %s</title>
   <link>%s/</link>
@@ -884,6 +886,8 @@ def main():
         if old not in made:
             write(old, redirect_page(old, new))
     write("/feeds/posts/default", blogger_feed(arts))
+    write("/feeds/posts/default.xml", blogger_feed(arts))
+    write("/feeds/posts/default.atom", blogger_feed(arts))
     write("/sitemap.xml", sitemap(arts, pages))
     write("/news-sitemap.xml", news_sitemap(arts))
     write("/author/jafar.html", author_page(pages, arts))

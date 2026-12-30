@@ -71,6 +71,16 @@ def iso_dt(v):
     return v if len(v) > 10 else v + "T00:00:00+03:00"
 
 
+def iso_ms(v):
+    v = (v or "").strip()
+    if not v:
+        return ""
+    base = v if len(v) > 10 else v + "T00:00:00+03:00"
+    if "." not in base:
+        base = base.replace("+03:00", ".000+03:00")
+    return base
+
+
 def rfc822(v):
     v = (v or "").strip()
     try:
@@ -741,8 +751,8 @@ def stub_page(entry):
         "@context": "https://schema.org",
         "@type": "NewsArticle",
         "headline": title,
-        "datePublished": (date + "T00:00:00+03:00") if date else None,
-        "dateModified": (date + "T00:00:00+03:00") if date else None,
+        "datePublished": (iso_dt(date) or None) if date else None,
+        "dateModified": (iso_dt(date) or None) if date else None,
         "inLanguage": "ar",
         "mainEntityOfPage": SITE["origin"] + path,
         "author": {"@type": "Person", "name": SITE["author"], "url": "https://www.jafarbdran.com/"},
@@ -779,14 +789,14 @@ def blogger_feed(arts):
         link = SITE["origin"] + article_path(a)
         items.append("""<entry>
   <id>tag:blogger.com,1999:blog-0.post-%s</id>
-  <published>%sT00:00:00.000+03:00</published>
-  <updated>%sT00:00:00.000+03:00</updated>
+  <published>%s</published>
+  <updated>%s</updated>
   <title type="text">%s</title>
   <content type="html">%s</content>
   <link rel="alternate" type="text/html" href="%s" title="%s"/>
   <author><name>%s</name><uri>https://www.jafarbdran.com/</uri></author>
   <category scheme="http://www.blogger.com/atom/ns#" term="%s"/>
-</entry>""" % (a["slug"], a["date"], a["date"], esc(a["title"]), esc(md_body(a["body"])), esc(link), esc(a["title"]), esc(SITE["author"]), esc(a["category"])))
+</entry>""" % (a["slug"], iso_ms(a["date"]), iso_ms(a["date"]), esc(a["title"]), esc(md_body(a["body"])), esc(link), esc(a["title"]), esc(SITE["author"]), esc(a["category"])))
     return """<?xml version="1.0" encoding="UTF-8"?>
 <feed xmlns="http://www.w3.org/2005/Atom" xmlns:openSearch="http://a9.com/-/spec/opensearchrss/1.0/" xmlns:thr="http://purl.org/syndication/thread/1.0">
   <id>tag:blogger.com,1999:blog-0</id>

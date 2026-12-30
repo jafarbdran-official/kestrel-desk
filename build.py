@@ -64,6 +64,22 @@ except Exception:
     print("WARNING: content/langindex.json missing: hreflang falls back to self only")
 
 
+def iso_dt(v):
+    v = (v or "").strip()
+    if not v:
+        return ""
+    return v if len(v) > 10 else v + "T00:00:00+03:00"
+
+
+def rfc822(v):
+    v = (v or "").strip()
+    try:
+        dt = datetime.datetime.fromisoformat(v if len(v) > 10 else v + "T00:00:00+03:00")
+        return dt.strftime("%a, %d %b %Y %H:%M:%S %z")
+    except Exception:
+        return v
+
+
 def alternates(path, date=None):
     """Alternate-language links for one page, from the index, never from its slug."""
     self_base = next(b for c, _l, b in LANGS if c == LANG)
@@ -406,8 +422,8 @@ def article_page(a, arts):
         "@type": "NewsArticle",
         "headline": a["title"],
         "description": a.get("summary", ""),
-        "datePublished": a["date"] + "T00:00:00+03:00",
-        "dateModified": (a.get("updated") or a["date"]) + "T00:00:00+03:00",
+        "datePublished": iso_dt(a["date"]),
+        "dateModified": iso_dt(a.get("updated") or a["date"]),
         "inLanguage": "ar",
         "mainEntityOfPage": SITE["origin"] + href,
         "image": [SITE["origin"] + a.get("cover", "")],
@@ -463,12 +479,12 @@ def article_page(a, arts):
               read_time(a["body"]), esc(a.get("cover", "")), md_body(a["body"]), tags,
               quote(SITE["origin"] + href, safe=""), quote(SITE["origin"] + href + " " + a["title"], safe=""), rel_html)
     dup = a.get("canonical")
-    stamp = (a.get("updated") or a["date"]) + "T00:00:00+03:00"
-    extra = ('<meta property="article:published_time" content="%sT00:00:00+03:00">\n'
+    stamp = iso_dt(a.get("updated") or a["date"])
+    extra = ('<meta property="article:published_time" content="%s">\n'
              '<meta property="article:modified_time" content="%s">\n'
              '<meta property="article:author" content="%s">\n'
              '<meta property="article:section" content="%s">\n%s'
-             % (a["date"], stamp, esc(SITE["author"]), esc(a.get("category", "")), extra))
+             % (iso_dt(a["date"]), stamp, esc(SITE["author"]), esc(a.get("category", "")), extra))
     return head(a["title"] + " | " + SITE["name"], a.get("summary", ""), href,
                 canonical=(ORIGIN + dup if dup else None),
                 extra=extra, date=None if dup else a["date"],
@@ -595,9 +611,9 @@ def news_sitemap(arts):
     items = "".join(
         "<url><loc>%s</loc><news:news><news:publication><news:name>%s</news:name>"
         "<news:language>%s</news:language></news:publication>"
-        "<news:publication_date>%sT00:00:00+03:00</news:publication_date>"
+        "<news:publication_date>%s</news:publication_date>"
         "<news:title>%s</news:title></news:news></url>"
-        % (esc(ORIGIN + article_path(a)), esc(SITE["name"]), LANG, a["date"], esc(a["title"]))
+        % (esc(ORIGIN + article_path(a)), esc(SITE["name"]), LANG, iso_dt(a["date"]), esc(a["title"]))
         for a in recent)
     return ('<?xml version="1.0" encoding="UTF-8"?>\n'
             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
@@ -683,7 +699,7 @@ def feed(arts):
   <category>%s</category>
   <description>%s</description>
   <content:encoded><![CDATA[%s]]></content:encoded>
-</item>""" % (esc(a["title"]), esc(link), esc(link), esc(a["date"]), esc(a["category"]), esc(a.get("summary", "")),
+</item>""" % (esc(a["title"]), esc(link), esc(link), esc(rfc822(a["date"])), esc(a["category"]), esc(a.get("summary", "")),
                md_body(a["body"]).replace("]]>", "]]]]><![CDATA[>")))
     return """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom" xmlns:content="http://purl.org/rss/1.0/modules/content/">

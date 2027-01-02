@@ -1010,6 +1010,10 @@ def main():
                 s2 = _re.sub(r'(href|src)="/(?!/)', r'\1="%s/' % BASE, s2)
                 s2 = s2.replace('<body>', '<body data-base="%s">' % BASE, 1)
                 open(fp, "w", encoding="utf-8").write(s2)
+    # IndexNow ownership key (served at /<key>.txt and /keyfile)
+    for _f in os.listdir(ROOT):
+        if _f == "keyfile" or re.fullmatch(r"[0-9a-f]{32}\.txt", _f):
+            shutil.copy2(os.path.join(ROOT, _f), os.path.join(OUT, _f))
     # GitHub Pages: no Jekyll processing
     open(os.path.join(OUT, ".nojekyll"), "w").close()
     print("built %d articles, %d pages, %d URL stubs of %d mapped paths" % (len(arts), len(pages), len(missing), len(urlmap)))
